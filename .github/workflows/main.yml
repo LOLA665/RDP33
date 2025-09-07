@@ -1,0 +1,59 @@
+name: Windows 11 RTX 4090 Ti Secure RDP Workflow with Two Accounts
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup-rdp-server:
+    name: Setup RDP Server and Tailscale VPN
+    runs-on: [self-hosted, windows, gpu]
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Install NVIDIA Drivers
+      shell: powershell
+      run: |
+        choco install nvidia-display-driver -y
+        nvidia-smi
+
+    - name: Install and Start Tailscale
+      shell: powershell
+      run: |
+        choco install tailscale -y
+        tailscale up --accept-routes
+
+    - name: Enable Windows Remote Desktop (RDP)
+      shell: powershell
+      run: |
+        Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+    - name: Print Tailscale IP Address for Connection
+      shell: powershell
+      run: |
+        $tailscaleIp = tailscale ip -4
+        Write-Host "Tailscale VPN IP for RDP connection: $tailscaleIp"
+
+  rdp-client-connect:
+    name: Connect to RDP Server over Tailscale VPN
+    needs: setup-rdp-server
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+    
+    - name: Install Tailscale
+      run: |
+        curl -fsSL https://tailscale.com/install.sh | sh
+        sudo tailscale up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }}
+
+    - name: Get RDP server Tailscale IP
+      run: echo "Replace this with the IP from previous job output or secrets"
+
+    - name: Connect via RDP Client
+      run: |
+        # Example: use a CLI RDP client or scripts to connect.
+        # This could be customized as per your environment.
+        echo "Connect to RDP server at the saved Tailscale IP"
+        
